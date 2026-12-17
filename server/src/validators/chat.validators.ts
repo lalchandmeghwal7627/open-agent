@@ -10,3 +10,13 @@ export const sendMessageValidators = [
   body('content').trim().isLength({ min: 1, max: 4000 }).withMessage('Message must be 1–4000 characters'),
   body('conversationId').optional().isMongoId().withMessage('Invalid conversation id'),
 ];
+
+
+
+/** Validates a chat title update request. */
+export const updateChatTitleValidators = [
+  body('title')
+    .trim()
+    .isLength({ min: 1, max: 80 })
+    .withMessage('Title must be 1–80 characters'),
+];

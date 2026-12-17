@@ -15,3 +15,16 @@ export async function listMessages(chatId: string): Promise<Message[]> {
 export function streamMessage(content: string, conversationId?: string): Promise<Response> {
   return requestStream('/conversation', { method: 'POST', body: JSON.stringify({ content, conversationId }) });
 }
+
+/** Updates a conversation title. */
+export async function updateChatTitle(
+  chatId: string,
+  title: string,
+): Promise<Chat> {
+  return (
+    await request<{ conversation: Chat }>(`/conversation/${chatId}/title`, {
+      method: 'PATCH',
+      body: JSON.stringify({ title }),
+    })
+  ).conversation;
+}

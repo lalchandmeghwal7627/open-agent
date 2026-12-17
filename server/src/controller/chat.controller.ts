@@ -30,7 +30,7 @@ export class ChatController {
     private readonly getTitleAgent: TitleAgentGetter,
     private readonly chats: ChatDAO = chatDAO,
     private readonly messages: MessageDAO = messageDAO,
-  ) {}
+  ) { }
 
   /** Lists the signed-in user's recent conversations. */
   list: RequestHandler = async (req, res) => {
@@ -43,6 +43,27 @@ export class ChatController {
     const { conversationId } = matchedData<{ conversationId: string }>(req);
     const conversation = await this.findOwned(conversationId, req.userId!);
     sendSuccess(res, 200, 'Conversation retrieved', { conversation });
+  };
+
+
+  /** Updates a conversation title only when it belongs to the signed-in user. */
+  updateTitle: RequestHandler = async (req, res) => {
+    const { conversationId, title } = matchedData<{
+      conversationId: string;
+      title: string;
+    }>(req);
+
+    const conversation = await this.chats.updateTitleForUser(
+      conversationId,
+      req.userId!,
+      title,
+    );
+
+    if (!conversation) {
+      throw new AppError(404, 'CONVERSATION_NOT_FOUND', 'Conversation not found');
+    }
+
+    sendSuccess(res, 200, 'Conversation title updated', { conversation });
   };
 
   /** Lists chronological messages after checking conversation ownership. */

@@ -172,4 +172,88 @@ describe('conversation API', () => {
     expect(badId.body.error.details).toContainEqual({ field: 'conversationId', message: 'Invalid conversation id' });
     expect(await ChatModel.countDocuments()).toBe(0);
   });
+
+  it('updates a conversation title for its owner', async () => {
+    const app = createApp();
+    const token = await register(app, 'rename@example.com');
+    const user = await UserModel.findOne({ email: 'rename@example.com' });
+
+    if (!user) throw new Error('User not found');
+
+    const chat = await ChatModel.create({
+      userId: user._id,
+      title: 'Old title',
+    });
+
+    const response = await request(app)
+      .patch(`/api/conversation/${chat._id}/title`)
+      .set('Authorization', `Bearer ${token}`)
+      .send({ title: 'Updated title' });
+
+    const savedChat = await ChatModel.findById(chat._id);
+
+    expect(response.status).toBe(200);
+    expect(response.body.data.conversation.title).toBe('Updated title');
+    expect(savedChat?.title).toBe('Updated title');
+  });
+
+  it('rejects an invalid conversation title', async () => {
+    const app = createApp();
+    const token = await register(app, 'invalid-title@example.com');
+    const user = await UserModel.findOne({ email: 'invalid-title@example.com' });
+
+    if (!user) throw new Error('User not found');
+
+    const chat = await ChatModel.create({
+      userId: user._id,
+      title: 'Original title',
+    });
+
+    const emptyTitle = await request(app)
+      .patch(`/api/conversation/${chat._id}/title`)
+      .set('Authorization', `Bearer ${token}`)
+      .send({ title: '   ' });
+
+    const longTitle = await request(app)
+      .patch(`/api/conversation/${chat._id}/title`)
+      .set('Authorization', `Bearer ${token}`)
+      .send({ title: 'A'.repeat(81) });
+
+    expect(emptyTitle.status).toBe(400);
+    expect(emptyTitle.body.error.code).toBe('VALIDATION_ERROR');
+
+    expect(longTitle.status).toBe(400);
+    expect(longTitle.body.error.code).toBe('VALIDATION_ERROR');
+
+    expect((await ChatModel.findById(chat._id))?.title).toBe('Original title');
+  });
+
+  it('prevents another user from updating a conversation title', async () => {
+    const app = createApp();
+
+    await register(app, 'owner@example.com');
+    const otherToken = await register(app, 'other@example.com');
+
+    const owner = await UserModel.findOne({ email: 'owner@example.com' });
+    if (!owner) throw new Error('Owner not found');
+
+    const chat = await ChatModel.create({
+      userId: owner._id,
+      title: 'Owner title',
+    });
+
+    const response = await request(app)
+      .patch(`/api/conversation/${chat._id}/title`)
+      .set('Authorization', `Bearer ${otherToken}`)
+      .send({ title: 'Hacked title' });
+
+    expect(response.status).toBe(404);
+    expect(response.body.error.code).toBe('CONVERSATION_NOT_FOUND');
+
+    expect((await ChatModel.findById(chat._id))?.title).toBe('Owner title');
+  });
+
+
+
+
 });

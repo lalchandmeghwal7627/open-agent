@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { ApiError } from '../api/client.ts';
-import { listChats, listMessages, streamMessage, type Chat, type Message } from '../api/chats.ts';
+import { listChats, listMessages, streamMessage, updateChatTitle, type Chat, type Message } from '../api/chats.ts';
 import { readSseStream, type StreamEvent } from '../api/sse.ts';
 import { useAuth } from '../auth/AuthContext.tsx';
 import { AppHeader } from '../components/AppHeader.tsx';
@@ -52,6 +52,20 @@ export function ChatPage() {
     navigate('/chats');
   }
 
+
+  async function renameChat(id: string, newTitle: string) {
+    const updatedChat = await updateChatTitle(id, newTitle);
+
+    setChats((current) =>
+      current.map((chat) =>
+        chat.id === id ? { ...chat, title: updatedChat.title } : chat,
+      ),
+    );
+  }
+
+
+
+
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const content = prompt.trim();
@@ -61,8 +75,8 @@ export function ChatPage() {
     setActiveTools([]);
     setBusy(true);
     setMessages((current) => [...current,
-      { id: crypto.randomUUID(), role: 'user', content },
-      { id: 'assistant-pending', role: 'assistant', content: '' },
+    { id: crypto.randomUUID(), role: 'user', content },
+    { id: 'assistant-pending', role: 'assistant', content: '' },
     ]);
     try {
       const response = await streamMessage(content, chatId);
@@ -117,13 +131,16 @@ export function ChatPage() {
     } else if (event.type === 'error') {
       setError(event.message);
     }
-  }
+  };
+
 
   return (
     <div className="flex h-dvh min-h-[480px] bg-background">
       <ChatSidebar chats={chats} chatId={chatId} userName={user?.name} open={sidebarOpen} collapsed={sidebarCollapsed}
         onNewChat={newChat} onSignOut={() => void logout()} onClose={() => setSidebarOpen(false)}
-        onCollapse={collapseSidebar} />
+        onCollapse={collapseSidebar} onRenameChat={renameChat} />
+
+
       <main className="flex min-w-0 flex-1 flex-col">
         <AppHeader title={title} sidebarCollapsed={sidebarCollapsed} onMenuClick={openSidebar} />
         <section className="flex-1 overflow-y-auto px-5 pb-10 pt-4 sm:px-10">
